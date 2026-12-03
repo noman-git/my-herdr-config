@@ -1,6 +1,6 @@
 #!/bin/sh
 # My Herdr setup: links the config files of this repo into ~/.config/herdr-app, copies my mods
-# into Herdr, and installs Work Graph from its public repo.
+# into Herdr, and installs Work Graph from the work-graph submodule.
 #
 #   ./install.sh                  link, copy the mods, install Work Graph (with its Claude Code setup)
 #   ./install.sh --no-work-graph  the same without Work Graph
@@ -10,6 +10,8 @@
 # The config files are links, so a change in Herdr (zoom, keys) is a change in this repo.
 # The mods are copies: Herdr does not reload a mod whose folder or files are links.
 # A real file in the way of a link is moved aside to <name>.before-herdr-config.
+# Work Graph: the release of the submodule's tag (no Go needed); a commit with no tag is built
+# from source (needs Go). To update it: git -C work-graph checkout v<new>, then commit.
 # HERDR_APP_HOME picks another Herdr folder.
 set -eu
 
@@ -67,10 +69,17 @@ case "${1:-}" in
     for m in $MODS; do copy "$here/mods/$m" "$app/mods/$m"; done
     say "copied the mods: $MODS"
     if [ "${1:-}" != --no-work-graph ]; then
-      curl -fsSL https://raw.githubusercontent.com/noman-git/work-graph/main/scripts/install.sh | sh -s -- --setup
+      [ -f "$here/work-graph/scripts/install.sh" ] || git -C "$here" submodule update --init work-graph
+      if tag=$(git -C "$here/work-graph" describe --tags --exact-match 2>/dev/null); then
+        say "installing Work Graph $tag"
+        WORK_GRAPH_VERSION=$tag sh "$here/work-graph/scripts/install.sh" --setup
+      else
+        say "installing Work Graph from source ($(git -C "$here/work-graph" rev-parse --short HEAD), no tag)"
+        sh "$here/work-graph/scripts/install.sh" --from-source --setup
+      fi
     fi
     command -v herdr-app >/dev/null 2>&1 || say "Herdr is not installed: get it from https://herdr.dev" ;;
   *)
-    sed -n '2,13s/^# \{0,1\}//p' "$0"
+    sed -n '2,15s/^# \{0,1\}//p' "$0"
     exit 2 ;;
 esac
