@@ -54,8 +54,8 @@
     "ctrl-7": "space.select:7",
     "ctrl-8": "space.select:8",
     "ctrl-9": "space.select:9",
-    "ctrl-shift-tab": "tab.prev",
-    "ctrl-tab": "tab.next",
+    "ctrl-shift-tab": "agent.prev",
+    "ctrl-tab": "agent.next",
     "f2": "tab.rename",
     "shift-f2": "space.rename"
   },
