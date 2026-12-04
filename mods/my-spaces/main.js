@@ -12,7 +12,7 @@
 // header and spaces, when a rule matches the machine's name or the folder one
 // of its spaces works in.
 
-import { View, div, svg } from "gpui-kit";
+import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle, InputState, Input } from "gpui-base";
 import { spaces, machines, panes, run, openOverlay, closeOverlay, props, exec, hc, theme, shared, setShared, watchFolder, window, layout, pickFolder, home, nextCommand } from "herdr";
 
@@ -111,12 +111,6 @@ function saveFolders(machine, data) {
 
 const NEW_FOLDER = "New folder";
 
-function fillOf(w, folder, t) {
-  const inFolder = folder ? folders(w.machine ?? null).list.find((f) => f.id === folder)?.color : null;
-  const color = inFolder ?? (shared("space.colors") ?? {})[w.id] ?? "ansi6";
-  return color.startsWith("#") ? color : (MARK[color] ?? t[color]);
-}
-
 // A path's last folder name: "~/Projects/herdr/" gives "herdr"; "~" or "/" give "".
 const lastPart = (p) => {
   const part = p.trim().replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "";
@@ -141,6 +135,41 @@ function place(s, ps) {
   const tabs = new Set((s.tabs ?? []).map((c) => c.id));
   return ps.find((p) => tabs.has(p.tab) && p.cwd)?.cwd || s.folder;
 }
+// The program a tab shows: its agent pane, else its first pane (the rule my-tabs uses).
+function tabProgram(tab, ps) {
+  const lead = ps.find((p) => p.tab === tab.id && p.program?.agent) ?? ps.find((p) => p.tab === tab.id);
+  return lead?.program ?? null;
+}
+
+// A program's icon at `size`: its own picture, or its glyph in its color; Herdr's generic program icon when it has none.
+function programIcon(program, size, t) {
+  if (!program?.icon) return svg("icons/program.svg").size(size).text_color(t.muted);
+  return program.tint ? svg(program.icon).size(size).text_color(program.color ?? t.foreground) : image(program.icon).size(size);
+}
+
+// The tabs a space row shows: a settled tab only while it is the current one.
+const shownTabs = (w) => (w.tabs ?? []).filter((c) => !c.settled || c.active);
+const FAN_STEP = 12;
+const fanWidth = (n) => 22 + Math.max(0, n - 1) * FAN_STEP;
+// A tile behind an icon: the text color, faint, so it shows on light and dark sidebars alike.
+const tileOf = (t) => (/^#[0-9a-f]{6}$/i.test(t.foreground ?? "") ? `${t.foreground}1f` : t.hover);
+
+// A space's tabs as a fan of icon tiles in tab order: the current one larger, raised and in front. `width` lines the
+// names up, `ring` is the row's background drawn around each tile.
+function tabFan(w, ps, t, width, ring) {
+  const tabs = shownTabs(w);
+  const at = Math.max(0, tabs.findIndex((c) => c.active));
+  const tile = (c, i) => {
+    const on = i === at;
+    return h_flex().absolute().left(on ? i * FAN_STEP : i * FAN_STEP + 2).top(on ? 0 : 4).size(on ? 22 : 16).rounded(on ? 6 : 4)
+      .border(on ? 2 : 1).border_color(ring).bg(tileOf(t)).items_center().justify_center().when(!on, (el) => el.opacity(0.8))
+      .child(programIcon(tabProgram(c, ps), on ? 14 : 10, t));
+  };
+  return div().relative().w(width).h(22).flex_none()
+    .children(tabs.map((c, i) => (i === at ? null : tile(c, i))).filter(Boolean))
+    .when(tabs.length > 0, (el) => el.child(tile(tabs[at], at)));
+}
+
 const rowHeight = ({ tree }) => (tree ? 28 : 30);
 const RAIL_CELL = 32;
 // A space's name and its git tail never shrink below this.
@@ -174,11 +203,8 @@ async function both(a, b) {
 // that draws space avatars): one strong color per hue, light and dark alike.
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
 
-// Keep the whole leading emoji in the avatar (same rule in spaces and picker).
+// The whole leading emoji of a name (same rule in spaces and picker).
 const EMOJI = /^(?:[#*0-9]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|(?:\p{Emoji_Presentation}|(?=[\u{1F000}-\u{1FFFF}])\p{Extended_Pictographic}|\p{Extended_Pictographic}(?=\uFE0F)|\p{Emoji_Modifier_Base}(?=\p{Emoji_Modifier}))\uFE0F?[\p{Emoji_Modifier}\u{E0020}-\u{E007F}]*(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)(?![\p{Grapheme_Extend}\p{Emoji_Modifier}\u200D])/u;
-function spaceAvatar(name) {
-  return EMOJI.exec(name)?.[0] ?? ([...name][0]?.toUpperCase() ?? "?");
-}
 
 // A space speaks up only when something in it needs you.
 export function glyph(status) {
@@ -915,7 +941,6 @@ export default class Spaces extends View {
   row({ w, i, g, tree, folder, nested }, t) {
     const on = w.active;
     const fromIndex = this.pressed === null ? -1 : spaces().findIndex(s => s.id === this.pressed);
-    const fill = fillOf(w, folder, t);
     return v_flex()
       .relative()
       .id(`space-${w.id}`)
@@ -966,7 +991,7 @@ export default class Spaces extends View {
           .gap(9)
           .items_center()
           .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
-          .when(!tree, el => el.child(h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(spaceAvatar(w.name))))
+          .child(tabFan(w, this.ps ?? panes(), t, tree ? fanWidth(shownTabs(w).length) : this.fanW ?? fanWidth(shownTabs(w).length), on ? t.selected : t.chrome))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(t.foreground).child(w.name))
           .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
       );
@@ -985,8 +1010,9 @@ export default class Spaces extends View {
       .when(!w.active, (el) => el.hover((s) => s.bg(t.hover)))
       .tooltip(w.name)
       .on_click(() => run("space.select", { id: w.id }))
-      .child(h_flex().size(18).flex_none().rounded(5).bg(fillOf(w, folder, t)).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff")
-        .when(Boolean(tree), (el) => el.opacity(0.6)).child(spaceAvatar(w.name)))
+      .child(h_flex().size(20).flex_none().rounded(5).bg(tileOf(t)).items_center().justify_center()
+        .when(Boolean(tree), (el) => el.opacity(0.6))
+        .child(programIcon(tabProgram(shownTabs(w).find((c) => c.active) ?? shownTabs(w)[0] ?? { id: null }, this.ps ?? panes()), 14, t)))
       .child(div().absolute().right(5).text_color(tone(t, w.status)).child(glyph(w.status))));
   }
 
@@ -997,6 +1023,8 @@ export default class Spaces extends View {
     const collapsed = narrow();
     const palette = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
     const sp = spaces();
+    this.ps = panes();
+    this.fanW = Math.max(...sp.map((s) => fanWidth(shownTabs(s).length)), fanWidth(1));
     const ids = new Set(sp.map(p => p.id));
     const kept = Object.fromEntries(Object.entries(shared("space.colors") ?? {}).filter(([id]) => ids.has(id)));
     let changed = Object.keys(kept).length !== Object.keys(shared("space.colors") ?? {}).length;
