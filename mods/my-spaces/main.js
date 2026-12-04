@@ -147,27 +147,39 @@ function programIcon(program, size, t) {
   return program.tint ? svg(program.icon).size(size).text_color(program.color ?? t.foreground) : image(program.icon).size(size);
 }
 
+// A program's color from Herdr's program table (programs.json gives the pictures theirs), for a border around its icon.
+const programColor = (program, t) => (/^#[0-9a-f]{6}/i.test(program?.color ?? "") ? program.color : t.muted);
+
 // The tabs a space row shows: a settled tab only while it is the current one.
 const shownTabs = (w) => (w.tabs ?? []).filter((c) => !c.settled || c.active);
-const FAN_STEP = 12;
-const fanWidth = (n) => 22 + Math.max(0, n - 1) * FAN_STEP;
-// A tile behind an icon: the text color, faint, so it shows on light and dark sidebars alike.
-const tileOf = (t) => (/^#[0-9a-f]{6}$/i.test(t.foreground ?? "") ? `${t.foreground}1f` : t.hover);
+const FAN_STEP = 6;
+// The fan's room: 3 tiles, the same on every row whatever the number of tabs.
+const FAN_MAX = 3;
+const FAN_WIDTH = 22 + (FAN_MAX - 1) * FAN_STEP;
 
-// A space's tabs as a fan of icon tiles in tab order: the current one larger, raised and in front. `width` lines the
-// names up, `ring` is the row's background drawn around each tile.
-function tabFan(w, ps, t, width, ring) {
-  const tabs = shownTabs(w);
-  const at = Math.max(0, tabs.findIndex((c) => c.active));
-  const tile = (c, i) => {
-    const on = i === at;
-    return h_flex().absolute().left(on ? i * FAN_STEP : i * FAN_STEP + 2).top(on ? 0 : 4).size(on ? 22 : 16).rounded(on ? 6 : 4)
-      .border(on ? 2 : 1).border_color(ring).bg(tileOf(t)).items_center().justify_center().when(!on, (el) => el.opacity(0.8))
-      .child(programIcon(tabProgram(c, ps), on ? 14 : 10, t));
+// A space's tabs as icons in tab order in a fixed room, against its right side so they sit next to the name: the current
+// one larger and whole, each other one cut to the strip it shows beside the icons nearer the current one, so no icon
+// lies on another. With more than 3 tabs it shows 3 in a row, the current one and the tab before it among them.
+function tabFan(w, ps, t) {
+  const all = shownTabs(w);
+  const current = Math.max(0, all.findIndex((c) => c.active));
+  const from = Math.max(0, Math.min(current - 1, all.length - FAN_MAX));
+  const tabs = all.slice(from, from + FAN_MAX);
+  const at = current - from;
+  const shift = (FAN_MAX - tabs.length) * FAN_STEP;
+  const icon = (c, box, size) => {
+    const program = tabProgram(c, ps);
+    return h_flex().size(box).flex_none().rounded(box > 18 ? 6 : 5).border_1().border_color(programColor(program, t)).items_center().justify_center()
+      .child(programIcon(program, size, t));
   };
-  return div().relative().w(width).h(22).flex_none()
-    .children(tabs.map((c, i) => (i === at ? null : tile(c, i))).filter(Boolean))
-    .when(tabs.length > 0, (el) => el.child(tile(tabs[at], at)));
+  const strip = (c, i) => {
+    const left = i < at ? shift + i * FAN_STEP : shift + (i - 1) * FAN_STEP + 22;
+    const inner = i < at ? 0 : FAN_STEP - 16;
+    return div().absolute().left(left).top(3).w(FAN_STEP).h(16).overflow_hidden().child(div().absolute().left(inner).top(0).child(icon(c, 16, 10)));
+  };
+  return div().relative().w(FAN_WIDTH).h(22).flex_none()
+    .children(tabs.map((c, i) => (i === at ? null : strip(c, i))).filter(Boolean))
+    .when(tabs.length > 0, (el) => el.child(div().absolute().left(shift + at * FAN_STEP).top(0).child(icon(tabs[at], 22, 16))));
 }
 
 const rowHeight = ({ tree }) => (tree ? 28 : 30);
@@ -991,7 +1003,7 @@ export default class Spaces extends View {
           .gap(9)
           .items_center()
           .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
-          .child(tabFan(w, this.ps ?? panes(), t, tree ? fanWidth(shownTabs(w).length) : this.fanW ?? fanWidth(shownTabs(w).length), on ? t.selected : t.chrome))
+          .child(tabFan(w, this.ps ?? panes(), t))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(t.foreground).child(w.name))
           .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
       );
@@ -1010,9 +1022,9 @@ export default class Spaces extends View {
       .when(!w.active, (el) => el.hover((s) => s.bg(t.hover)))
       .tooltip(w.name)
       .on_click(() => run("space.select", { id: w.id }))
-      .child(h_flex().size(20).flex_none().rounded(5).bg(tileOf(t)).items_center().justify_center()
+      .child(h_flex().size(20).flex_none().items_center().justify_center()
         .when(Boolean(tree), (el) => el.opacity(0.6))
-        .child(programIcon(tabProgram(shownTabs(w).find((c) => c.active) ?? shownTabs(w)[0] ?? { id: null }, this.ps ?? panes()), 14, t)))
+        .child(programIcon(tabProgram(shownTabs(w).find((c) => c.active) ?? shownTabs(w)[0] ?? { id: null }, this.ps ?? panes()), 18, t)))
       .child(div().absolute().right(5).text_color(tone(t, w.status)).child(glyph(w.status))));
   }
 
@@ -1024,7 +1036,6 @@ export default class Spaces extends View {
     const palette = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
     const sp = spaces();
     this.ps = panes();
-    this.fanW = Math.max(...sp.map((s) => fanWidth(shownTabs(s).length)), fanWidth(1));
     const ids = new Set(sp.map(p => p.id));
     const kept = Object.fromEntries(Object.entries(shared("space.colors") ?? {}).filter(([id]) => ids.has(id)));
     let changed = Object.keys(kept).length !== Object.keys(shared("space.colors") ?? {}).length;
