@@ -1,7 +1,7 @@
 # my-herdr-config
 
 My [Herdr](https://herdr.dev) setup: settings, keys, layouts, notes for agents, and my mods.
-`install.sh` puts it in place on a Mac and installs [Work Graph](https://github.com/noman-git/work-graph), which is a submodule here.
+`install.sh` puts it in place on a Mac, builds [Cockpit](https://github.com/quaresc/cockpit) from my fork and installs [Work Graph](https://github.com/noman-git/work-graph). Both are submodules here.
 It is a submodule of my dotfiles, like my Neovim config.
 
 ```sh
@@ -9,7 +9,7 @@ git clone --recurse-submodules https://github.com/noman-git/my-herdr-config
 my-herdr-config/install.sh
 ```
 
-Install Herdr first, and [Cockpit](https://github.com/quaresc/cockpit) if you want the Cockpit layouts.
+Install Herdr and Rust (`brew install rust`) first. `./install.sh --no-cockpit` leaves Cockpit out.
 
 ## What is here
 
@@ -18,8 +18,8 @@ Install Herdr first, and [Cockpit](https://github.com/quaresc/cockpit) if you wa
 | `settings.json`, `keys.json` | `~/.config/herdr-app/` | link |
 | `AGENTS.local.md` | `~/.config/herdr-app/` | link: notes on this setup that Herdr's agent instructions tell agents to read |
 | `layouts/my-layout.json`, `layouts/my-cockpit.json` | `~/.config/herdr-app/layouts/` | link: my layouts |
-| `layouts/cockpit*.json`, `layouts/cockpit*.svg` | `~/.config/herdr-app/layouts/` | link: Cockpit's layouts |
 | `mods/` | `~/.config/herdr-app/mods/` | copy |
+| `cockpit/` | `~/.local/share/cockpit`, `~/.local/bin/cockpit`, Cockpit's layouts, mod and keys in `~/.config/herdr-app` | submodule: [my fork of Cockpit](https://github.com/noman-git/cockpit); install.sh builds it |
 | `work-graph/` | `~/.local/bin/work-graph`, `~/.config/herdr-app/mods/work-graph` | submodule at a release tag; install.sh installs that release |
 
 The config files are links, so a change made in Herdr (zoom, a key) shows up here as a change to commit.
@@ -30,7 +30,6 @@ The mods are copies, because Herdr does not reload a mod whose folder or files a
 - `my-spaces`: Herdr's `spaces` mod with the folders of [herdr-space-folders](https://github.com/jankeesvw/herdr-space-folders), colored letter tiles on the rail
 - `my-tabs`: Herdr's `tabs` mod with my changes
 - `my-toast`: Herdr's `toast` mod; agent and Cockpit toasts close at once
-- `cockpit`: [Cockpit](https://github.com/quaresc/cockpit) with my local changes
 - `agenttrail`: [agenttrail](https://github.com/sodiumsun/agenttrail)
 - `pulse`: [Pulse](https://github.com/fatwang2/Pulse)
 
@@ -41,10 +40,23 @@ The mods are copies, because Herdr does not reload a mod whose folder or files a
 ```sh
 ./install.sh save    # after a change to a mod in Herdr: copy it into this repo, then commit
 ./install.sh diff    # which mod files differ between this repo and Herdr
-./install.sh         # put everything in place again, for example after a Cockpit update
+./install.sh         # put everything in place again
 ```
 
-Cockpit's own installer puts back its mod without my changes: run `./install.sh` after it.
+## Cockpit
+
+`cockpit/` is [noman-git/cockpit](https://github.com/noman-git/cockpit), a fork of Cockpit: its last release, my sidebar changes (`app/mods/cockpit`) and a fix to the hub (an older failed run of a check no longer counts).
+`install.sh` builds it with cargo when the submodule moved (about 2 minutes, build files in `~/.cache/herdr-config`), puts it where Cockpit's own installer does, and runs `cockpit app install`.
+It leaves out Cockpit's `.cockpit-install` file, so `cockpit update` does not put the upstream release over it.
+
+A change to the Cockpit mod or program goes in the fork: commit and push in `cockpit/`, run `./install.sh`, then commit the new submodule commit here.
+To take a new Cockpit release:
+
+```sh
+cd cockpit && git remote add upstream https://github.com/quaresc/cockpit  # once
+git fetch upstream --tags && git merge v1.11.0 && git push
+cd .. && ./install.sh && git commit -am "Update Cockpit to 1.11.0"
+```
 
 To update Work Graph:
 
@@ -61,4 +73,4 @@ Spaces, space folders, agents, open tabs and every other file that Herdr writes 
 
 ## Licenses
 
-Cockpit, agenttrail, Pulse and herdr-space-folders are MIT licensed (herdr-space-folders also Apache 2.0); their license texts are in `licenses/`.
+agenttrail, Pulse and herdr-space-folders are MIT licensed (herdr-space-folders also Apache 2.0); their license texts are in `licenses/`. Cockpit (MIT) has its own in `cockpit/`.

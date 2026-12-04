@@ -1,25 +1,27 @@
 #!/bin/sh
 # My Herdr setup: links the config files of this repo into ~/.config/herdr-app, copies my mods
-# into Herdr, and installs Work Graph from the work-graph submodule.
+# into Herdr, builds Cockpit from the cockpit submodule (my fork) and installs Work Graph from
+# the work-graph submodule.
 #
-#   ./install.sh                  link, copy the mods, install Work Graph (with its Claude Code setup)
-#   ./install.sh --no-work-graph  the same without Work Graph
+#   ./install.sh                  link, copy the mods, install Cockpit and Work Graph
+#   ./install.sh --no-cockpit     the same without Cockpit (also --no-work-graph; both can go)
 #   ./install.sh save             copy changed mods from Herdr into this repo
 #   ./install.sh diff             list the files that differ between mods/ and Herdr
 #
 # The config files are links, so a change in Herdr (zoom, keys) is a change in this repo.
 # The mods are copies: Herdr does not reload a mod whose folder or files are links.
 # A real file in the way of a link is moved aside to <name>.before-herdr-config.
+# Cockpit: built with cargo (needs Rust, build files in ~/.cache) only when the submodule moved, put in
+# ~/.local/share/cockpit as its own installer does, then its layouts, mod and keys go into Herdr.
 # Work Graph: the release of the submodule's tag (no Go needed); a commit with no tag is built
 # from source (needs Go). To update it: git -C work-graph checkout v<new>, then commit.
-# HERDR_APP_HOME picks another Herdr folder.
+# HERDR_APP_HOME picks another Herdr folder, COCKPIT_HOME another Cockpit folder.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd -P)
 app=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
-CONFIG="settings.json keys.json AGENTS.local.md layouts/my-layout.json layouts/my-cockpit.json
-layouts/cockpit.json layouts/cockpit.svg layouts/cockpit-chat.json layouts/cockpit-chat.svg"
-MODS="my-spaces my-tabs my-toast cockpit agenttrail pulse"
+CONFIG="settings.json keys.json AGENTS.local.md layouts/my-layout.json layouts/my-cockpit.json"
+MODS="my-spaces my-tabs my-toast agenttrail pulse"
 
 say() { printf 'herdr-config: %s\n' "$*"; }
 
@@ -53,6 +55,72 @@ copy() {
   find "$2" -type d -empty -delete
 }
 
+# Cockpit from the cockpit submodule: the same folders as its release in $cockpit (a build only
+# when the submodule moved), with no .cockpit-install, so `cockpit update` does not put the
+# upstream release over it; then its layouts, mod and keys into Herdr.
+install_cockpit() {
+  src=$here/cockpit
+  cockpit=${COCKPIT_HOME:-$HOME/.local/share/cockpit}
+  bin=$HOME/.local/bin
+  target=${CARGO_TARGET_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/herdr-config/cockpit-target}
+  [ -f "$src/herdr/herdr-plugin.toml" ] || git -C "$here" submodule update --init cockpit
+  rev=$(git -C "$src" rev-parse --short HEAD)
+  first= built=
+  [ -x "$cockpit/herdr/bin/cockpit" ] || first=1
+  if [ "$(cat "$cockpit/herdr/bin/.fork" 2>/dev/null)" = "$rev" ] && [ -x "$cockpit/herdr/bin/cockpit" ]; then
+    say "Cockpit $rev is already installed"
+  else
+    command -v cargo >/dev/null 2>&1 || { say "Cockpit needs Rust to build: brew install rust, then run this again"; return 1; }
+    say "building Cockpit $rev (some minutes the first time)"
+    (cd "$src/herdr/tui" && CARGO_TARGET_DIR=$target cargo build --release --locked --quiet)
+    tmp=$(mktemp -d "${TMPDIR:-/tmp}/herdr-config-cockpit.XXXXXX")
+    new=$tmp/cockpit
+    mkdir -p "$new/plugin"
+    cp -R "$src/herdr" "$new/herdr"
+    rm -rf "$new/herdr/tui"
+    cp -R "$src/plugin/skills" "$new/plugin/skills"
+    cp -R "$src/codex" "$new/codex"
+    cp "$src/install.sh" "$new/install.sh"
+    b=$new/herdr/bin
+    mkdir -p "$b/app" "$b/browser" "$b/herdr/tui"
+    cp "$target/release/cockpit" "$b/cockpit"
+    cp -R "$src/app/layouts" "$src/app/mods" "$src/app/keys.json" "$b/app/"
+    cp -R "$src/browser/package.json" "$src/browser/pins.json" "$src/browser/main" "$src/browser/ui" "$b/browser/"
+    cp -R "$src/LICENSE" "$src/THIRD_PARTY_NOTICES.md" "$src/LICENSES" "$b/"
+    cp "$src/herdr/tui/THIRD_PARTY_CRATES.md" "$b/herdr/tui/"
+    sed -n 's/^version = "\(.*\)"$/\1/p' "$src/herdr/herdr-plugin.toml" > "$b/.version"
+    printf '%s\n' "$rev" > "$b/.fork"
+    mkdir -p "$(dirname "$cockpit")"
+    rm -rf "$cockpit.old"
+    [ ! -d "$cockpit" ] || mv "$cockpit" "$cockpit.old"
+    mv "$new" "$cockpit"
+    rm -rf "$cockpit.old" "$tmp"
+    built=1
+    say "installed Cockpit $(cat "$cockpit/herdr/bin/.version") ($rev) in $cockpit"
+  fi
+  mkdir -p "$bin" "$HOME/.config/cockpit"
+  ln -sfn "$cockpit/herdr/bin/cockpit" "$bin/cockpit"
+  [ -e "$HOME/.config/cockpit/herdr" ] && [ ! -L "$HOME/.config/cockpit/herdr" ] || ln -sfn "$cockpit/herdr" "$HOME/.config/cockpit/herdr"
+  if [ -n "$first" ]; then
+    if [ -r /dev/tty ] && (exec </dev/tty) 2>/dev/null; then "$bin/cockpit" setup </dev/tty; else say "next: cockpit setup"; fi
+  fi
+  if [ -n "$built" ] || ! diff -rq -x '*.d.ts' -x jsconfig.json "$cockpit/herdr/bin/app/mods/cockpit" "$app/mods/cockpit" >/dev/null 2>&1; then
+    HERDR_APP_HOME=$app "$bin/cockpit" app install --from "$cockpit/herdr/bin/app" | sed 's/^/herdr-config: cockpit: /'
+    if [ ! -L "$app/keys.json" ]; then
+      if [ "$(jq -S . "$app/keys.json")" != "$(jq -S . "$here/keys.json")" ]; then
+        jq . "$app/keys.json" > "$here/keys.json"
+        say "keys.json: Cockpit added keys; they are in $here/keys.json now (see git diff)"
+      fi
+      cat "$here/keys.json" > "$app/keys.json"
+      link "$here/keys.json" "$app/keys.json"
+    fi
+  fi
+  if [ -n "$built" ] && [ -z "$first" ]; then
+    "$bin/cockpit" hub stop >/dev/null 2>&1 || true
+    "$bin/cockpit" hub start >/dev/null && say "restarted the Cockpit hub"
+  fi
+}
+
 case "${1:-}" in
   save)
     for m in $MODS; do
@@ -64,11 +132,20 @@ case "${1:-}" in
     for m in $MODS; do
       diff -rq -x '*.d.ts' -x jsconfig.json -x .DS_Store "$here/mods/$m" "$app/mods/$m" || true
     done ;;
-  "" | --no-work-graph)
+  "" | --no-work-graph | --no-cockpit)
+    with_cockpit=1 with_work_graph=1
+    for a in "$@"; do
+      case $a in
+        --no-cockpit) with_cockpit= ;;
+        --no-work-graph) with_work_graph= ;;
+        *) sed -n '2,18s/^# \{0,1\}//p' "$0"; exit 2 ;;
+      esac
+    done
     for f in $CONFIG; do link "$here/$f" "$app/$f"; done
     for m in $MODS; do copy "$here/mods/$m" "$app/mods/$m"; done
     say "copied the mods: $MODS"
-    if [ "${1:-}" != --no-work-graph ]; then
+    if [ -n "$with_cockpit" ]; then install_cockpit; fi
+    if [ -n "$with_work_graph" ]; then
       [ -f "$here/work-graph/scripts/install.sh" ] || git -C "$here" submodule update --init work-graph
       if tag=$(git -C "$here/work-graph" describe --tags --exact-match 2>/dev/null); then
         say "installing Work Graph $tag"
@@ -80,6 +157,6 @@ case "${1:-}" in
     fi
     command -v herdr-app >/dev/null 2>&1 || say "Herdr is not installed: get it from https://herdr.dev" ;;
   *)
-    sed -n '2,15s/^# \{0,1\}//p' "$0"
+    sed -n '2,18s/^# \{0,1\}//p' "$0"
     exit 2 ;;
 esac

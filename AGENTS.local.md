@@ -56,8 +56,8 @@ are kept: `center` (stack), `work`, `view`, `panel`, `panel-body`.
 
 - `sidebar` 268 px: `cockpit-sidebar` (cockpit app `sidebar` with `"spaces": false`, weight 1.3)
   over `spaces` (`my-spaces`, weight 1): one sidebar, Cockpit's part on top, folder spaces below.
-- Local Cockpit changes (`mods/cockpit/sidebar.js` and new `my-folders.js`, `my-context.js`), saved as
-  `~/code/herdr-mods/patches/cockpit-local.patch`:
+- Local Cockpit changes (`app/mods/cockpit/sidebar.js` and new `my-folders.js`, `my-context.js`) are
+  commits in my Cockpit fork, the `cockpit/` submodule of my-herdr-config:
   - sidebar prop `"spaces": false` hides Cockpit's own spaces list;
   - Agents group button cycles folder (default), ticket, stage. The old "space" mode is gone (a stored
     "space" reads as folder). Folder mode groups agents by the my-spaces folder of their space, folders
@@ -78,8 +78,11 @@ are kept: `center` (stack), `work`, `view`, `panel`, `panel-body`.
     `my-context.js` reads it every 8 s with one `sh` call (`tail -c 2MB | grep`, no helper): the
     usage of the last main-thread assistant reply (input + cache read + cache write + output
     tokens) at the end of each transcript. Replaces the context-bar Claude plugin (disabled).
-  `cockpit update` replaces `mods/cockpit`, so apply the patch again after each update:
-  `cd ~/.config/herdr-app/mods/cockpit && patch -p1 < ~/code/herdr-mods/patches/cockpit-local.patch`.
+  Change them in the fork and run my-herdr-config's `install.sh`, which builds and installs the fork.
+  `cockpit update` does not replace this build.
+- Cockpit hub fix in the fork: of the checks on a PR's head commit, only the newest run of each
+  workflow and name counts, so an older failed run of a workflow that ran twice does not keep the
+  agent in Needs you (`herdr/tui/hub/src/feed/github_ci.rs`, `newest`).
 - `main-area` column: `topbar` (my-tabs + cockpit `bell` 52 px), `center` stack, cockpit `status` 34 px.
 - `center` stack, active `work`: `work` row = `view` stack (`main` terminals, `agent`
   focused agent) + `panel` (420 px). Work Graph (`work-graph`) is in the panel stack as `work-graph` ("Work Graph" button), not a fixed column. Other children:

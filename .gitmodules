@@ -1,3 +1,6 @@
 [submodule "work-graph"]
 	path = work-graph
 	url = git@github.com:noman-git/work-graph.git
+[submodule "cockpit"]
+	path = cockpit
+	url = git@github.com:noman-git/cockpit.git
