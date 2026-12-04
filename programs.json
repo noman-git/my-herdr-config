@@ -1,0 +1,6 @@
+{
+  "programs": {
+    "claude": { "color": "#d97757" },
+    "codex": { "color": "#7c8cff" }
+  }
+}

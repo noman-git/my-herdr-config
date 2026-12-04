@@ -20,7 +20,7 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd -P)
 app=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
-CONFIG="settings.json keys.json AGENTS.local.md layouts/my-layout.json layouts/my-cockpit.json"
+CONFIG="settings.json keys.json programs.json AGENTS.local.md layouts/my-layout.json layouts/my-cockpit.json"
 MODS="my-spaces my-tabs my-toast agenttrail pulse"
 
 say() { printf 'herdr-config: %s\n' "$*"; }
