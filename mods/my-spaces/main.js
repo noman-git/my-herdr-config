@@ -32,6 +32,8 @@ const URGENT = ["blocked", "done", "working"];
 // in a folder has its header at 26 and what's under it a step further, at 44.
 const STEP = 18;
 const indent = (folder, nested) => 8 + (nested ? 2 * STEP : 0) + (folder ? STEP : 0);
+// Where a folder's guide line runs: under its fold arrow.
+const guideAt = (nested) => indent(null, nested) + 4;
 
 async function readFolders(machine) {
   const r = await exec("sh", ["-c", `cat ${FILE} 2>/dev/null`], { on: machine });
@@ -152,34 +154,22 @@ const programColor = (program, t) => (/^#[0-9a-f]{6}/i.test(program?.color ?? ""
 
 // The tabs a space row shows: a settled tab only while it is the current one.
 const shownTabs = (w) => (w.tabs ?? []).filter((c) => !c.settled || c.active);
-const FAN_STEP = 6;
-// The fan's room: 3 tiles, the same on every row whatever the number of tabs.
-const FAN_MAX = 3;
-const FAN_WIDTH = 22 + (FAN_MAX - 1) * FAN_STEP;
+// The most dots under a space's icon: with more tabs, the ones around the current tab.
+const DOTS_MAX = 4;
 
-// A space's tabs as icons in tab order in a fixed room, against its right side so they sit next to the name: the current
-// one larger and whole, each other one cut to the strip it shows beside the icons nearer the current one, so no icon
-// lies on another. With more than 3 tabs it shows 3 in a row, the current one and the tab before it among them.
-function tabFan(w, ps, t) {
+// A space's current tab as one icon, bordered in its program's color, with a dot per tab under it in tab order: the
+// current tab's dot in that color, the others dim. With more than 4 tabs, 4 dots with the current tab and the tab before
+// it among them.
+function tabDots(w, ps, t) {
   const all = shownTabs(w);
   const current = Math.max(0, all.findIndex((c) => c.active));
-  const from = Math.max(0, Math.min(current - 1, all.length - FAN_MAX));
-  const tabs = all.slice(from, from + FAN_MAX);
-  const at = current - from;
-  const shift = (FAN_MAX - tabs.length) * FAN_STEP;
-  const icon = (c, box, size) => {
-    const program = tabProgram(c, ps);
-    return h_flex().size(box).flex_none().rounded(box > 18 ? 6 : 5).border_1().border_color(programColor(program, t)).items_center().justify_center()
-      .child(programIcon(program, size, t));
-  };
-  const strip = (c, i) => {
-    const left = i < at ? shift + i * FAN_STEP : shift + (i - 1) * FAN_STEP + 22;
-    const inner = i < at ? 0 : FAN_STEP - 16;
-    return div().absolute().left(left).top(3).w(FAN_STEP).h(16).overflow_hidden().child(div().absolute().left(inner).top(0).child(icon(c, 16, 10)));
-  };
-  return div().relative().w(FAN_WIDTH).h(22).flex_none()
-    .children(tabs.map((c, i) => (i === at ? null : strip(c, i))).filter(Boolean))
-    .when(tabs.length > 0, (el) => el.child(div().absolute().left(shift + at * FAN_STEP).top(0).child(icon(tabs[at], 22, 16))));
+  const from = Math.max(0, Math.min(current - 1, all.length - DOTS_MAX));
+  const tabs = all.slice(from, from + DOTS_MAX);
+  const program = all.length ? tabProgram(all[current], ps) : null;
+  const color = programColor(program, t);
+  return v_flex().w(20).flex_none().gap(2).items_center()
+    .child(h_flex().size(20).rounded(5).border_1().border_color(color).items_center().justify_center().child(programIcon(program, 14, t)))
+    .child(h_flex().h(3).gap(2).children(tabs.map((c, i) => div().size(3).rounded(2).bg(from + i === current ? color : t.dim))));
 }
 
 const rowHeight = ({ tree }) => (tree ? 28 : 30);
@@ -682,8 +672,7 @@ export default class Spaces extends View {
     const target = this.pressed !== null && this.overFolder === f.id;
     // A folder dragged over this one: a line where it would go, as for spaces.
     const moving = this.moving, aimed = moving && moving.id !== f.id && this.overMove === f.id;
-    const tile = h_flex().size(18).flex_none().rounded(5).items_center().justify_center().bg(f.color ? (MARK[f.color] ?? f.color) : t.dim)
-      .child(svg("mods/workspace-chrome/folder.svg").size(13).text_color("#ffffff"));
+    const color = f.color ? (MARK[f.color] ?? f.color) : t.dim;
     const head = h_flex().relative().id(`folder-${f.id}`).h(30).flex_none().gap(9).items_center().rounded(8)
       .text_color(t.foreground).cursor_pointer()
       .when(target, (el) => el.bg(t.selected).border_1().border_color(t.accent))
@@ -706,21 +695,20 @@ export default class Spaces extends View {
       .on_click(() => this.toggleFolder(machine, f.id))
       .on_mouse_down("right", () => openOverlay({ mod: SELF, kind: "popup", width: 210, height: 160, props: { folderMenu: f.id, machine } }));
     if (collapsed) {
-      // On the rail: the tile, a dot when something folded away needs you.
+      // On the rail: a dot in the folder's color, a mark when something folded away needs you.
       return railCell(head.w(RAIL_CELL).h(26).rounded(6).justify_center()
         .tooltip(`${f.name}${f.folded ? " (folded)" : ""} · ${inside.length}`)
-        .child(tile)
+        .child(div().size(8).rounded(4).bg(color))
         .when(f.folded && Boolean(status), (el) => el.child(div().absolute().right(2).top(1).text_size(10).text_color(tone(t, status)).child("●"))));
     }
-    return head.pl(indent(null, nested)).pr(8)
-      .child(tile)
-      .child(div().flex_1().min_w(0).truncate().font_medium().child(f.name))
+    return head.pl(indent(null, nested)).pr(8).h(28).gap(6)
+      .child(svg(`mods/workspace-chrome/chevron-${f.folded ? "right" : "down"}.svg`).size(11).flex_none().text_color(t.dim))
+      .child(div().flex_1().min_w(0).truncate().text_size(12).font_semibold().text_color(color).child(f.name))
       // Folded, it still says when something in it is running or needs you.
       .when(f.folded && status === "working", (el) => el.child(svg("mods/workspace-chrome/spinner.svg").size(11).flex_none().text_color(t.working).spin(900)))
       .when(f.folded && Boolean(status) && status !== "working", (el) => el.child(div().flex_none().text_color(tone(t, status)).child(glyph(status))))
       .child(div().id(`folder-add-${f.id}`).flex_none().px(4).rounded(4).text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground))
-        .on_click((_e, cx) => { cx.stop_propagation(); newSpaceIn(machine, f.id); }).child("+"))
-      .child(svg(`mods/workspace-chrome/chevron-${f.folded ? "right" : "down"}.svg`).size(11).flex_none().text_color(t.dim));
+        .on_click((_e, cx) => { cx.stop_propagation(); newSpaceIn(machine, f.id); }).child("+"));
   }
 
   folderMenuView(t) {
@@ -860,9 +848,12 @@ export default class Spaces extends View {
   row({ w, i, tree, folder, nested }, t) {
     const on = w.active;
     const fromIndex = this.pressed === null ? -1 : spaces().findIndex(s => s.id === this.pressed);
+    const mark = folder ? folders(w.machine ?? null).list.find((f) => f.id === folder)?.color : null;
+    const guide = folder ? (mark ? (MARK[mark] ?? mark) : t.dim) : null;
     return v_flex()
       .relative()
       .id(`space-${w.id}`)
+      .when(Boolean(guide), (el) => el.child(div().absolute().left(guideAt(nested)).top(0).bottom(0).w(2).bg(guide)))
       .pl(indent(folder, nested))
       .pr(8)
       .h(rowHeight({ tree }))
@@ -910,7 +901,7 @@ export default class Spaces extends View {
           .gap(9)
           .items_center()
           .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
-          .child(tabFan(w, this.ps ?? panes(), t))
+          .child(tabDots(w, this.ps ?? panes(), t))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(t.foreground).child(w.name))
           .child(div().flex_1()),
       );
