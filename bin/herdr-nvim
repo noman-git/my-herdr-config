@@ -1,0 +1,47 @@
+#!/bin/sh
+# herdr-nvim [--pane <id>] <file> [line] [col]
+# Opens <file> in nvim in a new terminal split to the right of the pane <id> (else the focused
+# pane) of the Herdr window, at the line and column when given. Opens Herdr first when it is not
+# running, and makes a new tab when there is no pane to split. Also takes <file>:<line>[:<col>].
+# HERDR_APP picks another herdr-app, HERDR_APP_HOME another Herdr folder.
+set -eu
+
+herdr=${HERDR_APP:-$HOME/.local/bin/herdr-app}
+pane=
+if [ "${1:-}" = --pane ]; then pane=${2:-}; shift 2; fi
+[ $# -ge 1 ] || { echo "usage: herdr-nvim [--pane <id>] <file> [line] [col]" >&2; exit 2; }
+file=$1 line=${2:-} col=${3:-}
+if [ ! -e "$file" ] && [ -z "$line" ]; then
+  case $file in
+    *:[0-9]*:[0-9]*) col=${file##*:}; file=${file%:*}; line=${file##*:}; file=${file%:*} ;;
+    *:[0-9]*) line=${file##*:}; file=${file%:*} ;;
+  esac
+fi
+case $file in /*) ;; *) file=$PWD/$file ;; esac
+
+json() { printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"; }
+
+argv="$(json nvim)"
+case $line in
+  '' | *[!0-9]*) ;;
+  *) case $col in
+       '' | *[!0-9]*) argv="$argv,$(json "+$line")" ;;
+       *) argv="$argv,$(json "+call cursor($line,$col)")" ;;
+     esac ;;
+esac
+argv="[$argv,$(json "$file")]"
+
+if ! "$herdr" status >/dev/null 2>&1; then
+  "$herdr" >/dev/null 2>&1 &
+  i=0
+  until "$herdr" status >/dev/null 2>&1; do
+    i=$((i + 1))
+    [ $i -le 50 ] || { echo "herdr-nvim: Herdr did not start" >&2; exit 1; }
+    sleep 0.2
+  done
+fi
+
+split='{"direction":"right","argv":'"$argv"
+[ -z "$pane" ] || split="$split"',"pane":'"$(json "$pane")"
+split="$split}"
+"$herdr" do pane.split "$split" >/dev/null 2>&1 || "$herdr" do tab.new '{"argv":'"$argv"'}' >/dev/null

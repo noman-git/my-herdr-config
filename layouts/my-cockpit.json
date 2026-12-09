@@ -1,5 +1,6 @@
 {
   "id": "root",
+  "link_handlers": ["open-nvim"],
   "type": "row",
   "children": [
     {

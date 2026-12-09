@@ -7,7 +7,9 @@
 #   ./install.sh --no-cockpit     the same without Cockpit (also --no-work-graph; both can go)
 #   ./install.sh save             copy changed mods from Herdr into this repo
 #   ./install.sh diff             list the files that differ between mods/ and Herdr
+#   ./install.sh nvim-default     make Open in nvim.app Finder's app for text and code files
 #
+# bin/ programs (herdr-nvim) are linked into ~/.local/bin.
 # The config files are links, so a change in Herdr (zoom, keys) is a change in this repo.
 # The mods are copies: Herdr does not reload a mod whose folder or files are links.
 # A real file in the way of a link is moved aside to <name>.before-herdr-config.
@@ -21,7 +23,8 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd -P)
 app=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
 CONFIG="settings.json keys.json programs.json AGENTS.local.md layouts/my-layout.json layouts/my-cockpit.json"
-MODS="my-spaces my-tabs my-toast agenttrail pulse"
+MODS="my-spaces my-tabs my-toast agenttrail pulse open-nvim"
+BIN="herdr-nvim"
 
 say() { printf 'herdr-config: %s\n' "$*"; }
 
@@ -121,6 +124,28 @@ install_cockpit() {
   fi
 }
 
+# Open in nvim.app from finder/ into ~/Applications (macOS): a Finder double-click on a text file
+# runs herdr-nvim. Built again only when the script changed. `install.sh nvim-default` makes it the
+# default app for the types and extensions in finder/types.txt (macOS can ask to confirm).
+finder_app="$HOME/Applications/Open in nvim.app"
+install_finder_app() {
+  [ "$(uname -s)" = Darwin ] || return 0
+  stampfile=${XDG_CACHE_HOME:-$HOME/.cache}/herdr-config/open-in-nvim.stamp
+  stamp=$(cksum < "$here/finder/open-in-nvim.applescript")
+  if [ -d "$finder_app" ] && [ "$(cat "$stampfile" 2>/dev/null)" = "$stamp" ]; then return; fi
+  rm -rf "$finder_app"
+  mkdir -p "$(dirname "$finder_app")" "$(dirname "$stampfile")"
+  osacompile -o "$finder_app" "$here/finder/open-in-nvim.applescript"
+  plist="$finder_app/Contents/Info.plist"
+  plutil -replace CFBundleIdentifier -string local.herdr-config.open-in-nvim "$plist"
+  plutil -replace CFBundleName -string "Open in nvim" "$plist"
+  plutil -replace CFBundleDocumentTypes -json '[{"CFBundleTypeName":"Text and code","CFBundleTypeRole":"Editor","LSHandlerRank":"Alternate","LSItemContentTypes":["public.text","public.source-code","public.script","public.data"]}]' "$plist"
+  codesign -f -s - "$finder_app" 2>/dev/null
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$finder_app"
+  printf '%s\n' "$stamp" > "$stampfile"
+  say "built $finder_app"
+}
+
 case "${1:-}" in
   save)
     for m in $MODS; do
@@ -128,6 +153,10 @@ case "${1:-}" in
       copy "$app/mods/$m" "$here/mods/$m"
     done
     say "saved the mods; commit them in $here" ;;
+  nvim-default)
+    install_finder_app
+    # shellcheck disable=SC2046
+    swift "$here/finder/set-default.swift" "$finder_app" $(grep -v '^#' "$here/finder/types.txt") ;;
   diff)
     for m in $MODS; do
       diff -rq -x '*.d.ts' -x jsconfig.json -x .DS_Store "$here/mods/$m" "$app/mods/$m" || true
@@ -138,12 +167,14 @@ case "${1:-}" in
       case $a in
         --no-cockpit) with_cockpit= ;;
         --no-work-graph) with_work_graph= ;;
-        *) sed -n '2,18s/^# \{0,1\}//p' "$0"; exit 2 ;;
+        *) sed -n '2,20s/^# \{0,1\}//p' "$0"; exit 2 ;;
       esac
     done
     for f in $CONFIG; do link "$here/$f" "$app/$f"; done
+    for b in $BIN; do link "$here/bin/$b" "$HOME/.local/bin/$b"; done
     for m in $MODS; do copy "$here/mods/$m" "$app/mods/$m"; done
     say "copied the mods: $MODS"
+    install_finder_app
     if [ -n "$with_cockpit" ]; then install_cockpit; fi
     if [ -n "$with_work_graph" ]; then
       [ -f "$here/work-graph/scripts/install.sh" ] || git -C "$here" submodule update --init work-graph
@@ -157,6 +188,6 @@ case "${1:-}" in
     fi
     command -v herdr-app >/dev/null 2>&1 || say "Herdr is not installed: get it from https://herdr.dev" ;;
   *)
-    sed -n '2,18s/^# \{0,1\}//p' "$0"
+    sed -n '2,20s/^# \{0,1\}//p' "$0"
     exit 2 ;;
 esac
