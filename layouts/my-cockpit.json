@@ -265,16 +265,6 @@
                   }
                 }
               ]
-            },
-            {
-              "id": "inbox",
-              "type": "block",
-              "content": {
-                "mod": "cockpit",
-                "props": {
-                  "app": "inbox"
-                }
-              }
             }
           ],
           "active": "work"

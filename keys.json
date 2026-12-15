@@ -156,7 +156,6 @@
     "ctrl-shift-pageup": "my-spaces.prev",
     "cmd-alt-9": "cockpit.go:work",
     "cmd-alt-0": "cockpit.home",
-    "cmd-alt-1": "cockpit.go:inbox",
     "cmd-j": "cockpit.next-waiting",
     "cmd-shift-j": "cockpit.next:blocked",
     "cmd-shift-u": "cockpit.next:done"
