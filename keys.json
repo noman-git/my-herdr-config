@@ -157,12 +157,6 @@
     "cmd-alt-9": "cockpit.go:work",
     "cmd-alt-0": "cockpit.home",
     "cmd-alt-1": "cockpit.go:inbox",
-    "cmd-alt-2": "cockpit.go:runbook",
-    "cmd-alt-3": "cockpit.go:todo",
-    "cmd-alt-4": "cockpit.go:meetings",
-    "cmd-alt-5": "cockpit.go:monitor",
-    "cmd-alt-6": "cockpit.go:routines",
-    "cmd-alt-7": "cockpit.go:mail",
     "cmd-j": "cockpit.next-waiting",
     "cmd-shift-j": "cockpit.next:blocked",
     "cmd-shift-u": "cockpit.next:done"

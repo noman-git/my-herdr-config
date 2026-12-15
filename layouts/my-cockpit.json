@@ -222,17 +222,6 @@
                           }
                         },
                         {
-                          "id": "runbook-panel",
-                          "type": "block",
-                          "content": {
-                            "mod": "cockpit",
-                            "props": {
-                              "app": "runbook",
-                              "scope": "focused"
-                            }
-                          }
-                        },
-                        {
                           "id": "work-graph",
                           "type": "block",
                           "content": {
@@ -284,66 +273,6 @@
                 "mod": "cockpit",
                 "props": {
                   "app": "inbox"
-                }
-              }
-            },
-            {
-              "id": "runbook",
-              "type": "block",
-              "content": {
-                "mod": "cockpit",
-                "props": {
-                  "app": "runbook"
-                }
-              }
-            },
-            {
-              "id": "todo",
-              "type": "block",
-              "content": {
-                "mod": "cockpit",
-                "props": {
-                  "app": "todo"
-                }
-              }
-            },
-            {
-              "id": "meetings",
-              "type": "block",
-              "content": {
-                "mod": "cockpit",
-                "props": {
-                  "app": "meetings"
-                }
-              }
-            },
-            {
-              "id": "monitor",
-              "type": "block",
-              "content": {
-                "mod": "cockpit",
-                "props": {
-                  "app": "monitor"
-                }
-              }
-            },
-            {
-              "id": "routines",
-              "type": "block",
-              "content": {
-                "mod": "cockpit",
-                "props": {
-                  "app": "routines"
-                }
-              }
-            },
-            {
-              "id": "mail",
-              "type": "block",
-              "content": {
-                "mod": "cockpit",
-                "props": {
-                  "app": "mail"
                 }
               }
             }
