@@ -4,3 +4,7 @@
 [submodule "cockpit"]
 	path = cockpit
 	url = git@github.com:noman-git/cockpit.git
+[submodule "agent-flows"]
+	path = agent-flows
+	url = git@github.com:noman-git/agent-flows.git
+	branch = main

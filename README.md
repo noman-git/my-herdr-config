@@ -1,7 +1,7 @@
 # my-herdr-config
 
 My [Herdr](https://herdr.dev) setup: settings, keys, layouts, notes for agents, and my mods.
-`install.sh` puts it in place on a Mac, builds [Cockpit](https://github.com/quaresc/cockpit) from my fork and installs [Work Graph](https://github.com/noman-git/work-graph). Both are submodules here.
+`install.sh` puts it in place on a Mac, builds [Cockpit](https://github.com/quaresc/cockpit) from my fork, and installs [Work Graph](https://github.com/noman-git/work-graph) and Agent Flows. All three are submodules here.
 It is a submodule of my dotfiles, like my Neovim config.
 
 ```sh
@@ -9,7 +9,7 @@ git clone --recurse-submodules https://github.com/noman-git/my-herdr-config
 my-herdr-config/install.sh
 ```
 
-Install Herdr and Rust (`brew install rust`) first. `./install.sh --no-cockpit` leaves Cockpit out.
+Install Herdr and Rust (`brew install rust`) first. `./install.sh --no-cockpit` leaves Cockpit out, and `--no-work-graph` and `--no-agent-flows` leave those out.
 
 ## What is here
 
@@ -21,6 +21,8 @@ Install Herdr and Rust (`brew install rust`) first. `./install.sh --no-cockpit` 
 | `mods/` | `~/.config/herdr-app/mods/` | copy |
 | `cockpit/` | `~/.local/share/cockpit`, `~/.local/bin/cockpit`, Cockpit's layouts, mod and keys in `~/.config/herdr-app` | submodule: [my fork of Cockpit](https://github.com/noman-git/cockpit); install.sh builds it |
 | `work-graph/` | `~/.local/bin/work-graph`, `~/.config/herdr-app/mods/work-graph` | submodule at a release tag; install.sh installs that release |
+| `agent-flows/` | `~/.config/herdr-app/mods/agent-flows` | submodule: Agent Flows, a mod for workflows of coding agents; copy |
+| `private/agent-flows/` | `~/.config/herdr-app/agent-flows/workflows`, `nodes` | copy of my workflows and saved nodes; git ignores this folder |
 
 The config files are links, so a change made in Herdr (zoom, a key) shows up here as a change to commit.
 Herdr writes through the links.
@@ -38,10 +40,19 @@ The mods are copies, because Herdr does not reload a mod whose folder or files a
 ## Daily use
 
 ```sh
-./install.sh save    # after a change to a mod in Herdr: copy it into this repo, then commit
-./install.sh diff    # which mod files differ between this repo and Herdr
-./install.sh         # put everything in place again
+./install.sh save           # after a change to a mod in Herdr: copy it into this repo, then commit
+./install.sh diff           # which mod files differ between this repo and Herdr
+./install.sh                # put everything in place again
+./install.sh agent-flows    # only Agent Flows, with my workflows and nodes
 ```
+
+## Agent Flows
+
+`agent-flows/` is a private repo for now, so a clone without access to it skips Agent Flows.
+My own workflows and saved nodes are in `private/agent-flows/`, which git ignores, because their instructions name tools from work.
+`install.sh` copies a workflow or node into Herdr only when Herdr does not have it, and it lists the ones whose Herdr copy differs.
+`./install.sh save` copies the workflows and nodes I changed in the editor back into `private/agent-flows/`.
+To update Agent Flows: `git -C agent-flows pull`, `./install.sh agent-flows`, then commit the new submodule commit here.
 
 ## Cockpit
 
