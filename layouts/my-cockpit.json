@@ -265,6 +265,19 @@
                   }
                 }
               ]
+            },
+            {
+              "id": "workflows",
+              "type": "row",
+              "children": [
+                {
+                  "id": "workflows-board",
+                  "type": "block",
+                  "content": {
+                    "mod": "agent-flows"
+                  }
+                }
+              ]
             }
           ],
           "active": "work"
