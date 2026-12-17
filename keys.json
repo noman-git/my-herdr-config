@@ -75,7 +75,6 @@
     "cmd-alt-r": "cockpit.resume",
     "cmd-g": "cockpit.pr",
     "cmd-j": "cockpit.next-waiting",
-    "cmd-l": "cockpit.ticket",
     "cmd-p": "cockpit.goto",
     "cmd-r": "cockpit.recap",
     "cmd-shift-f": "cockpit.search",

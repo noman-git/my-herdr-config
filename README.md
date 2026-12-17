@@ -31,6 +31,7 @@ The mods are copies, because Herdr does not reload a mod whose folder or files a
 
 - `my-spaces`: Herdr's `spaces` mod with the folders of [herdr-space-folders](https://github.com/jankeesvw/herdr-space-folders), colored letter tiles on the rail
 - `my-tabs`: Herdr's `tabs` mod with my changes
+- `my-new-menu`: Herdr's `new-menu` mod with a Canvas item, which opens Agent Flows' New canvas dialog; `my-tabs` opens it from its +
 - `my-toast`: Herdr's `toast` mod; agent and Cockpit toasts close at once
 - `agenttrail`: [agenttrail](https://github.com/sodiumsun/agenttrail)
 - `pulse`: [Pulse](https://github.com/fatwang2/Pulse)

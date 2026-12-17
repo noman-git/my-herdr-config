@@ -28,7 +28,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd -P)
 app=${HERDR_APP_HOME:-$HOME/.config/herdr-app}
 CONFIG="settings.json keys.json programs.json AGENTS.local.md layouts/my-layout.json layouts/my-cockpit.json"
-MODS="my-spaces my-tabs my-toast agenttrail pulse open-nvim"
+MODS="my-spaces my-tabs my-new-menu my-toast agenttrail pulse open-nvim"
 BIN="herdr-nvim"
 FLOW_DATA="workflows nodes"
 
