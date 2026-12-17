@@ -20,7 +20,8 @@
 # from source (needs Go). To update it: git -C work-graph checkout v<new>, then commit.
 # Agent Flows: a private repo, so a machine that cannot clone it skips it. My workflows and nodes
 # are in private/agent-flows/, which git ignores (their instructions name work tools); a file
-# goes into Herdr when Herdr has none, and one that differs stays until save or a delete.
+# goes into Herdr when Herdr has none, and one that differs stays until save or a delete. A workflow
+# deleted in Herdr moves to deleted/workflows/ there: install skips it and save removes it here.
 # HERDR_APP_HOME picks another Herdr folder, COCKPIT_HOME another Cockpit folder.
 set -eu
 
@@ -144,7 +145,8 @@ install_agent_flows() {
     for f in "$here/private/agent-flows/$d"/*.json; do
       [ -f "$f" ] || continue
       to=$app/agent-flows/$d/$(basename "$f")
-      if [ ! -f "$to" ]; then cp "$f" "$to" && say "added $d/$(basename "$f")"
+      if [ ! -f "$to" ] && [ -f "$app/agent-flows/deleted/$d/$(basename "$f")" ]; then say "skipped $d/$(basename "$f"): deleted in Herdr (save removes it here)"
+      elif [ ! -f "$to" ]; then cp "$f" "$to" && say "added $d/$(basename "$f")"
       elif ! cmp -s "$f" "$to"; then say "kept $d/$(basename "$f"): Herdr's copy differs (save keeps it, a delete takes this repo's)"
       fi
     done
@@ -184,6 +186,10 @@ case "${1:-}" in
         [ -f "$f" ] || continue
         mkdir -p "$here/private/agent-flows/$d"
         cmp -s "$f" "$here/private/agent-flows/$d/$(basename "$f")" || { cp "$f" "$here/private/agent-flows/$d/" && say "saved $d/$(basename "$f") (private, not in git)"; }
+      done
+      for f in "$here/private/agent-flows/$d"/*.json; do
+        [ -f "$f" ] && [ ! -f "$app/agent-flows/$d/$(basename "$f")" ] && [ -f "$app/agent-flows/deleted/$d/$(basename "$f")" ] || continue
+        rm "$f" && say "removed $d/$(basename "$f") (deleted in Herdr)"
       done
     done
     say "saved the mods; commit them in $here" ;;

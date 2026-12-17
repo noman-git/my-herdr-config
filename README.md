@@ -52,6 +52,7 @@ The mods are copies, because Herdr does not reload a mod whose folder or files a
 My own workflows and saved nodes are in `private/agent-flows/`, which git ignores, because their instructions name tools from work.
 `install.sh` copies a workflow or node into Herdr only when Herdr does not have it, and it lists the ones whose Herdr copy differs.
 `./install.sh save` copies the workflows and nodes I changed in the editor back into `private/agent-flows/`.
+A workflow I delete in the editor moves to `deleted/workflows/` in Herdr's folder. `install.sh` does not copy it back, and `./install.sh save` removes it from `private/agent-flows/`.
 To update Agent Flows: `git -C agent-flows pull`, `./install.sh agent-flows`, then commit the new submodule commit here.
 
 ## Cockpit
