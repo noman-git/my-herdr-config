@@ -1,6 +1,12 @@
 import { View, div, svg, image } from "gpui-kit";
-import { h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings } from "herdr";
+import { h_flex, v_flex, ScrollHandle } from "gpui-base";
+import { spaces, panes, run, openOverlay, closeOverlay, props, theme, window, shared, layout, settings } from "herdr";
+
+const PANELS = {
+  files: ["Files", "mods/files/file.svg"],
+  "work-graph": ["Work Graph", "mods/workspace-chrome/git-branch.svg"],
+  pulse: ["Pulse", "mods/my-tabs/pulse.svg"],
+};
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -29,6 +35,7 @@ function label(tab, lead) {
 
 export default class Tabs extends View {
   init() {
+    if (props()?.panelMenu) return;
     this.pressed = null;
     this.scroll = ScrollHandle.new();
     try { this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}"); } catch { this.panels = {}; }
@@ -87,8 +94,40 @@ export default class Tabs extends View {
     localStorage.setItem("panels", JSON.stringify(this.panels));
   }
 
+  panelMenu(t) {
+    const root = layout(), panel = find(root, "panel"), body = find(root, "panel-body");
+    const enabled = (body?.children ?? []).map(c => c.id).filter(id => PANELS[id]);
+    return v_flex()
+      .w_full()
+      .p(5)
+      .bg(t.popover)
+      .text_size(12.8)
+      .children(enabled.map(id => {
+        const [name, icon] = PANELS[id];
+        const on = Boolean(panel && !panel.hidden && body?.active === id);
+        return h_flex()
+          .id(`panel-${id}`)
+          .h(31)
+          .px(8)
+          .gap(9)
+          .rounded(7)
+          .items_center()
+          .text_color(t.foreground)
+          .hover(el => el.bg(t.hover))
+          .on_click(() => {
+            if (on) run("layout.hide", { id: "panel" });
+            else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
+            closeOverlay(props().overlay);
+          })
+          .child(svg(icon).size(14).flex_none().text_color(on ? t.foreground : t.muted))
+          .child(div().flex_1().child(name))
+          .when(on, el => el.child(svg("mods/workspace-chrome/check.svg").size(14).flex_none().text_color(t.foreground)));
+      }));
+  }
+
   render() {
     const t = theme();
+    if (props()?.panelMenu) return this.panelMenu(t);
     const space = spaces().find(p => p.active);
     const shown = space?.tabs ?? [];
     const active = shown.findIndex(tab => tab.active);
@@ -129,27 +168,16 @@ export default class Tabs extends View {
       ? Math.max(10, (root.traffic_lights[0] + 64) / settings().zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
       : 10;
     const panel = find(root, "panel"), body = find(root, "panel-body");
-    const known = {
-      files: ["Files", "mods/files/file.svg"],
-      changes: ["Changes", "mods/changes/changes.svg"],
-      show: ["Show", "mods/workspace-chrome/layers.svg"],
-      review: ["Review", "mods/workspace-chrome/git-compare.svg"],
-      "runbook-panel": ["Runbook", "mods/workspace-chrome/file-text.svg"],
-      "work-graph": ["Work Graph", "mods/workspace-chrome/git-branch.svg"],
-      pulse: ["Pulse", "mods/my-tabs/pulse.svg"],
-    };
-    const enabled = (body?.children ?? []).map(c => c.id).filter(id => known[id]);
+    const enabled = (body?.children ?? []).map(c => c.id).filter(id => PANELS[id]);
     this.syncPanel(space, panel, body, enabled);
-    const panelButton = (id, label, icon) => {
-      const on = panel && !panel.hidden && body?.active === id;
-      return h_flex().id(`panel-${id}`).h(26).px(8).gap(5).flex_none().items_center().rounded(6)
-        .text_size(12).bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
-        .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
-        .on_click(() => {
-          if (on) run("layout.hide", { id: "panel" });
-          else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
-        }).child(svg(icon).size(14)).child(label);
-    };
+    const activePanel = panel && !panel.hidden && enabled.includes(body?.active) ? body.active : null;
+    const panelDropdown = () => div().id("panel-menu").size(26).flex_none().flex().items_center().justify_center().rounded(6)
+      .bg(activePanel ? t.selected : t.chrome).text_color(activePanel ? t.foreground : t.dim)
+      .hover(s => s.bg(t.hover).text_color(t.foreground))
+      .tooltip(activePanel ? `Panels · ${PANELS[activePanel][0]}` : "Panels")
+      .on_mouse_down("left", stop)
+      .on_click(() => openOverlay({ mod: "my-tabs", kind: "popup", width: 180, height: enabled.length * 31 + 14, props: { panelMenu: true } }))
+      .child(svg("mods/workspace-chrome/chevron-down.svg").size(14));
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).border_b(1).border_color(t.border)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => this.wheel(e))
@@ -157,7 +185,7 @@ export default class Tabs extends View {
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
         .children(shown.map(item)))
       .child(button("tab-new", "+", () => openOverlay({ mod: "my-new-menu", kind: "popup", width: 250, height: 543 })))
-      .children(enabled.map(id => panelButton(id, known[id][0], known[id][1])))
+      .when(enabled.length > 0, el => el.child(panelDropdown()))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/my-tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/my-tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
         .child(button("close-window", w.platform === "windows" ? svg("mods/my-tabs/win-close.svg").size(16) : svg("mods/pane/close.svg").size(13), () => run("window.close"))));
