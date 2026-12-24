@@ -19,24 +19,23 @@
           "window_drag": true
         },
         {
+          "id": "cockpit-top",
+          "type": "block",
+          "content": {
+            "mod": "cockpit",
+            "props": {
+              "app": "sidebar",
+              "part": "top"
+            }
+          },
+          "size": {
+            "px": 150
+          }
+        },
+        {
           "id": "sidebar-lists",
           "type": "column",
           "children": [
-            {
-              "id": "cockpit-sidebar",
-              "type": "block",
-              "content": {
-                "mod": "cockpit",
-                "props": {
-                  "app": "sidebar",
-                  "spaces": false
-                }
-              },
-              "size": {
-                "weight": 1.2999999523162842
-              },
-              "min": 120
-            },
             {
               "id": "spaces",
               "type": "block",
@@ -47,6 +46,21 @@
                 "weight": 1
               },
               "min": 31
+            },
+            {
+              "id": "cockpit-sidebar",
+              "type": "block",
+              "content": {
+                "mod": "cockpit",
+                "props": {
+                  "app": "sidebar",
+                  "part": "agents"
+                }
+              },
+              "size": {
+                "weight": 1.2999999523162842
+              },
+              "min": 74
             }
           ]
         },

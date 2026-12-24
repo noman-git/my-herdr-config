@@ -54,11 +54,15 @@ Made from my-layout (not a clone of a shipped layout, so no `cloned_from`). Cock
 treats any layout it does not know as its `cockpit` layout, so the ids it switches
 are kept: `center` (stack), `work`, `view`, `panel`, `panel-body`.
 
-- `sidebar` 268 px: `cockpit-sidebar` (cockpit app `sidebar` with `"spaces": false`, weight 1.3)
-  over `spaces` (`my-spaces`, weight 1): one sidebar, Cockpit's part on top, folder spaces below.
+- `sidebar` 268 px, top to bottom: `cockpit-top` (cockpit app `sidebar`, `"part": "top"`: search, usage,
+  app buttons; it resizes its block to its content), `spaces` (`my-spaces`, weight 1), `cockpit-sidebar`
+  (cockpit app `sidebar`, `"part": "agents"`, weight 1.3: Agents list and the Cockpit settings link).
 - Local Cockpit changes (`app/mods/cockpit/sidebar.js` and new `my-folders.js`, `my-context.js`) are
   commits in my Cockpit fork, the `cockpit/` submodule of my-herdr-config:
   - sidebar prop `"spaces": false` hides Cockpit's own spaces list;
+  - sidebar prop `"part"` (`"top"` or `"agents"`) splits the sidebar in two blocks. The Agents header then has
+    a chevron that folds the block: `layout.resize` to 74 px (110 with the update tag), weight 1 to open.
+    The block's size is the state. Folding also sets an open `spaces` block to weight 1, to fill the room;
   - Agents group button cycles folder (default), ticket, stage. The old "space" mode is gone (a stored
     "space" reads as folder). Folder mode groups agents by the my-spaces folder of their space, folders
     in their sidebar order, spaces in no folder under "No folder". Ticket mode puts agents with no
