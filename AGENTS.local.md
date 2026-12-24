@@ -117,6 +117,15 @@ The Spaces header has a chevron (and the "Spaces" label is clickable) that runs
 (px <= 40 means collapsed), so it stays after a restart. Both layouts set the
 `spaces` block `min` to 31 so the collapse is not clamped.
 
+## my-spaces badges
+
+Each space row has a count badge (`news.js`, no Herdr imports, so node can test it): agents of the space
+that ask, failed or are done and not opened, Agent Flows runs with status `needs`
+(`shared("agent-flows.runs")`), and pilots with a new answer (`shared("agent-flows.canvas.<tab>")`). A run's
+agents and a pilot count only through their run and canvas. Color `blocked` when something needs me, else
+`done`. A folded folder shows the sum of its spaces, and the Spaces header the sum of all when the block is
+folded. GitHub events are only in Cockpit's bell.
+
 ## work-graph (Work Graph)
 
 Its own repo: `~/code/work-graph` (local git repo; `mods/work-graph`, `helper/`, README,

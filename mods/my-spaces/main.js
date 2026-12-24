@@ -14,7 +14,8 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle, InputState, Input } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, closeOverlay, props, exec, hc, theme, shared, setShared, window, layout, pickFolder, home, nextCommand } from "herdr";
+import { spaces, machines, panes, agents, terminals, run, openOverlay, closeOverlay, props, exec, hc, theme, shared, setShared, window, layout, pickFolder, home, nextCommand } from "herdr";
+import { newsOf, sum, words } from "./news.js";
 
 const SELF = "my-spaces";
 
@@ -204,6 +205,14 @@ export function glyph(status) {
 
 export function tone(t, status) {
   return t[status] ?? t.unknown;
+}
+
+// A count of what waits for you: in the "blocked" color when something asks or failed, else in the "done" color.
+function badge(id, news, t) {
+  const n = news.asks + news.fresh;
+  if (!n) return null;
+  return h_flex().id(id).h(16).min_w(16).px(4).flex_none().items_center().justify_center().rounded(8)
+    .bg(news.asks ? t.blocked : t.done).text_color(t.chrome).text_size(10.5).font_bold().tooltip(words(news)).child(n > 99 ? "99+" : String(n));
 }
 
 export default class Spaces extends View {
@@ -669,6 +678,7 @@ export default class Spaces extends View {
 
   folderHead(f, n, machine, inside, t, collapsed, nested = false) {
     const status = URGENT.find((s) => inside.some((r) => r.w.status === s));
+    const count = f.folded ? badge(`folder-news-${f.id}`, this.newsIn(inside.map((r) => r.w)), t) : null;
     const target = this.pressed !== null && this.overFolder === f.id;
     // A folder dragged over this one: a line where it would go, as for spaces.
     const moving = this.moving, aimed = moving && moving.id !== f.id && this.overMove === f.id;
@@ -699,14 +709,16 @@ export default class Spaces extends View {
       return railCell(head.w(RAIL_CELL).h(26).rounded(6).justify_center()
         .tooltip(`${f.name}${f.folded ? " (folded)" : ""} · ${inside.length}`)
         .child(div().size(8).rounded(4).bg(color))
-        .when(f.folded && Boolean(status), (el) => el.child(div().absolute().right(2).top(1).text_size(10).text_color(tone(t, status)).child("●"))));
+        .when(Boolean(count), (el) => el.child(div().absolute().right(0).top(0).child(count)))
+        .when(f.folded && !count && Boolean(status), (el) => el.child(div().absolute().right(2).top(1).text_size(10).text_color(tone(t, status)).child("●"))));
     }
     return head.pl(indent(null, nested)).pr(8).h(28).gap(6)
       .child(svg(`mods/workspace-chrome/chevron-${f.folded ? "right" : "down"}.svg`).size(11).flex_none().text_color(t.dim))
       .child(div().flex_1().min_w(0).truncate().text_size(12).font_semibold().text_color(color).child(f.name))
       // Folded, it still says when something in it is running or needs you.
       .when(f.folded && status === "working", (el) => el.child(svg("mods/workspace-chrome/spinner.svg").size(11).flex_none().text_color(t.working).spin(900)))
-      .when(f.folded && Boolean(status) && status !== "working", (el) => el.child(div().flex_none().text_color(tone(t, status)).child(glyph(status))))
+      .when(Boolean(count), (el) => el.child(count))
+      .when(f.folded && !count && Boolean(status) && status !== "working", (el) => el.child(div().flex_none().text_color(tone(t, status)).child(glyph(status))))
       .child(div().id(`folder-add-${f.id}`).flex_none().px(4).rounded(4).text_color(t.dim).hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_click((_e, cx) => { cx.stop_propagation(); newSpaceIn(machine, f.id); }).child("+"));
   }
@@ -849,6 +861,7 @@ export default class Spaces extends View {
     const on = w.active;
     const fromIndex = this.pressed === null ? -1 : spaces().findIndex(s => s.id === this.pressed);
     const mark = folder ? folders(w.machine ?? null).list.find((f) => f.id === folder)?.color : null;
+    const count = badge(`news-${w.id}`, this.newsIn([w]), t);
     const guide = folder ? (mark ? (MARK[mark] ?? mark) : t.dim) : null;
     return v_flex()
       .relative()
@@ -903,11 +916,18 @@ export default class Spaces extends View {
           .when(Boolean(tree), el => el.pl(22).child(svg("mods/workspace-chrome/branch.svg").size(13).flex_none().text_color(t.dim)))
           .child(tabDots(w, this.ps ?? panes(), t))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(t.foreground).child(w.name))
-          .child(div().flex_1()),
+          .child(div().flex_1())
+          .when(Boolean(count), (el) => el.child(count)),
       );
   }
 
+  // What waits for you in these spaces together.
+  newsIn(list) {
+    return sum(list.map((w) => this.news?.get(w.id) ?? { asks: 0, fresh: 0 }));
+  }
+
   compact({ w, folder, tree }, t) {
+    const count = badge(`news-${w.id}`, this.newsIn([w]), t);
     return railCell(h_flex()
       .id(`space-${w.id}`)
       .relative()
@@ -923,7 +943,8 @@ export default class Spaces extends View {
       .child(h_flex().size(20).flex_none().items_center().justify_center()
         .when(Boolean(tree), (el) => el.opacity(0.6))
         .child(programIcon(tabProgram(shownTabs(w).find((c) => c.active) ?? shownTabs(w)[0] ?? { id: null }, this.ps ?? panes()), 18, t)))
-      .child(div().absolute().right(5).text_color(tone(t, w.status)).child(glyph(w.status))));
+      .when(!count, (el) => el.child(div().absolute().right(5).text_color(tone(t, w.status)).child(glyph(w.status))))
+      .when(Boolean(count), (el) => el.child(div().absolute().right(0).top(0).child(count))));
   }
 
   render() {
@@ -934,6 +955,13 @@ export default class Spaces extends View {
     const palette = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
     const sp = spaces();
     this.ps = panes();
+    const from = {
+      agents: agents(),
+      status: new Map(terminals().map((x) => [x.address, x.status])),
+      runs: shared("agent-flows.runs") ?? [],
+      canvasOf: (tab) => shared(`agent-flows.canvas.${tab}`),
+    };
+    this.news = new Map(sp.map((w) => [w.id, newsOf(w, from)]));
     const ids = new Set(sp.map(p => p.id));
     const kept = Object.fromEntries(Object.entries(shared("space.colors") ?? {}).filter(([id]) => ids.has(id)));
     let changed = Object.keys(kept).length !== Object.keys(shared("space.colors") ?? {}).length;
@@ -956,6 +984,8 @@ export default class Spaces extends View {
     const shutButton = block ? div().id("spaces-shut").size(26).flex_none().flex().items_center().justify_center().rounded(6)
       .hover(s => s.bg(t.hover).text_color(t.foreground)).tooltip(shut ? "Show spaces" : "Hide spaces")
       .on_click(toggleShut).child(svg(`mods/workspace-chrome/chevron-${shut ? "right" : "down"}.svg`).size(13)) : null;
+    // Folded to its header, the block still says what waits in all its spaces.
+    const total = badge("spaces-news", this.newsIn(sp), t);
     const seen = [];
     this.activeEl = null;
     const list = this.grouped(t, collapsed, seen);
@@ -972,6 +1002,7 @@ export default class Spaces extends View {
       .child(h_flex().h(31).pl(16).pr(10).items_center().justify_between().text_size(11.5).text_color(t.dim)
         .when(collapsed, el => el.pl(0).pr(0).justify_center())
         .when(!collapsed, el => el.child(div().id("spaces-label").cursor_pointer().when(Boolean(block), d => d.on_click(toggleShut)).child("Spaces")))
+        .when(shut && !collapsed && Boolean(total), el => el.child(h_flex().flex_1().pl(8).child(total)))
         .child(h_flex().gap(2)
           .when(!collapsed, el => el.child(button("folder-new", "folder-plus", "New folder", () => this.newFolder(null))))
           .child(button("space-new", "plus", "New space", () => newSpaceIn(undefined, null)))
