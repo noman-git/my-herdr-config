@@ -292,6 +292,22 @@
                   }
                 }
               ]
+            },
+            {
+              "id": "wanikani",
+              "type": "row",
+              "children": [
+                {
+                  "id": "wanikani-board",
+                  "type": "block",
+                  "content": {
+                    "mod": "wanikani",
+                    "props": {
+                      "view": "dashboard"
+                    }
+                  }
+                }
+              ]
             }
           ],
           "active": "work"
